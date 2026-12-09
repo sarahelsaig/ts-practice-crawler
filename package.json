@@ -10,12 +10,18 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "vitest@5.1.2": true
+    "vitest@5.1.2": true,
+    "jsdom@31.0.1": true,
+    "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "jsdom": "^31.0.1"
   }
 }
