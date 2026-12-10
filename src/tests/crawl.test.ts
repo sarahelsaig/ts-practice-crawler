@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {getHeadingFromHTML, normalizeURL} from "../crawl";
+import {getHeadingFromHTML, getImagesFromHTML, getURLsFromHTML, normalizeURL} from "../crawl";
 import * as fs from "node:fs";
 
 test.for([
@@ -20,4 +20,32 @@ test.for([
     const html = fs.readFileSync(`${__dirname}/inputs/getHeadingFromHTML/${path}`).toString();
     const header = getHeadingFromHTML(html);
     expect(header).toBe(expected);
+});
+
+test.for([
+    ['1-basic.html', 'https://www.boot.dev/', ['https://crawler-test.com/', 'https://www.boot.dev/logo.png']]
+])('getURLsFromHTML', ([path, baseURL, expected]) => test_getURLsFromHTML(path as string, baseURL as string, expected as string[]));
+
+function test_getURLsFromHTML(path: string, baseURL: string, expected: string[]) : void {
+    const html = fs.readFileSync(`${__dirname}/inputs/getURLsFromHTML/${path}`).toString();
+    const urls = getURLsFromHTML(html, baseURL);
+    expect(urls.join('\n')).toBe(expected.join('\n'));
+}
+
+test("getURLsFromHTML absolute", () => {
+    const inputURL = "https://crawler-test.com";
+    const inputBody = `<html><body><a href="/path/one"><span>Boot.dev</span></a></body></html>`;
+
+    const actual = getURLsFromHTML(inputBody, inputURL);
+    expect(actual).toEqual(["https://crawler-test.com/path/one"]);
+});
+
+test("getImagesFromHTML relative", () => {
+    const inputURL = "https://crawler-test.com";
+    const inputBody = `<html><body><img src="/logo.png" alt="Logo"></body></html>`;
+
+    const actual = getImagesFromHTML(inputBody, inputURL);
+    const expected = ["https://crawler-test.com/logo.png"];
+
+    expect(actual).toEqual(expected);
 });
