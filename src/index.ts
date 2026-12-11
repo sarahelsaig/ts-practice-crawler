@@ -1,5 +1,6 @@
 import {argv} from 'node:process';
-import {Crawler, crawlPages} from "./crawl";
+import {crawlPages} from "./crawl";
+import {Crawler} from "./services/crawler";
 
 
 
