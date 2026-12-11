@@ -1,21 +1,28 @@
 import {JSDOM} from "jsdom";
-import {getLinksFromDOM} from "../crawl";
+import {extractPageData, getLinksFromDOM, normalizeURL} from "../crawl";
+import {ExtractedPageData} from "../models/extractedPageData";
 
 function getHTML(dom : JSDOM) : string {
     return dom.window.document.documentElement.innerHTML;
 }
+
+export type CrawlerDictionary = Record<string, Crawler>;
 
 export class Crawler {
     private readonly _baseURL: URL;
     private readonly _currentURL: URL | undefined;
     private readonly _dom: JSDOM | undefined;
 
-    get baseURL(): string {
-        return this._baseURL.toString();
+    get baseURL(): URL {
+        return this._baseURL;
     }
 
-    get currentURL(): string | undefined {
-        return this._currentURL?.toString();
+    get currentURL(): URL | undefined {
+        return this._currentURL;
+    }
+
+    get normalizedURL(): string {
+        return this.currentURL === undefined ? '' : normalizeURL(this.currentURL.toString());
     }
 
     get currentHTML(): string | undefined {
@@ -26,12 +33,12 @@ export class Crawler {
         baseURL: string | URL,
         currentURL: URL | undefined = undefined,
         dom: JSDOM | undefined = undefined) {
-        this._baseURL = typeof baseURL === 'string' ? new URL(baseURL) : baseURL;
+        this._baseURL = new URL(baseURL);
         this._currentURL = currentURL;
         this._dom = dom;
     }
 
-    async navigate(url: string): Promise<Crawler> {
+    async navigate(url: URL | string): Promise<Crawler> {
         const absoluteURL = new URL(url, this._currentURL ?? this._baseURL);
         const response = await fetch(absoluteURL, {
             headers: {
@@ -53,6 +60,14 @@ export class Crawler {
     getLinks(query: string = 'a[href]'): URL[] {
         return this._dom === undefined
             ? []
-            : getLinksFromDOM(this._dom, this.currentURL ?? this.baseURL, query).map(url => new URL(url));
+            : getLinksFromDOM(this._dom, (this.currentURL ?? this.baseURL).toString(), query).map(url => new URL(url));
+    }
+
+    toReport() : ExtractedPageData | undefined {
+        const url = this.currentURL;
+        const html = this.currentHTML;
+        return url === undefined || html === undefined
+            ? undefined
+            : extractPageData(html, url.toString());
     }
 }

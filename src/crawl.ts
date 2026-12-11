@@ -1,10 +1,10 @@
 import {JSDOM} from "jsdom";
-import {Crawler} from "./services/crawler";
+import {Crawler, CrawlerDictionary} from "./services/crawler";
 import {ExtractedPageData} from "./models/extractedPageData";
+import {ConcurrentCrawler} from "./services/concurrentCrawler";
 
-export async function crawlPages(baseURL: string, depth : number = 5) : Promise<Record<string, Crawler>> {
-    const pages: Record<string, Crawler> = {};
-    const crawler = new Crawler(baseURL);
+export async function crawlPages(baseURL: string, depth : number, maxConcurrency: number, maxPages: number) : Promise<CrawlerDictionary> {
+    const root = new ConcurrentCrawler(baseURL, maxConcurrency, maxPages);
     const sandbox = normalizeURL(baseURL);
 
     function indent(char : string, times : number) {
@@ -13,27 +13,31 @@ export async function crawlPages(baseURL: string, depth : number = 5) : Promise<
         return result;
     }
 
-    async function crawlPageInner(url : string, depthRemaining : number) {
+    async function crawlPageInner(page : Crawler, depthRemaining : number) {
+        // console.log(depthRemaining <= 0, root.isFull);
         if (depthRemaining <= 0) return;
+
+        // console.log(page.currentURL?.toString())
+
+        if (!page.normalizedURL.startsWith(sandbox)) return;
+
         const prefix = indent(' ', depth - depthRemaining);
+        let header = getHeadingFromHTML(page.currentHTML ?? '').trim();
+        if (header === '') header = page.currentURL?.toString() ?? '';
+        console.log(`${prefix}Examining page: ${header} (${Object.keys(root.pages).length})`);
 
-        const normalized = normalizeURL(url);
-        if (normalized in pages || !normalized.startsWith(sandbox)) return;
+        const candidates = page.getLinks().filter(url => !(url.toString() in root.pages))
+        console.log(`${prefix}The "${header}" page has ${candidates.length} new links.`);
 
-        const page = pages[normalized] = await crawler.navigate(url);
-        console.log(`${prefix}Navigated to page: ${getHeadingFromHTML(page.currentHTML ?? '')}`);
-
-        const links = page.getLinks();
-        for (let i = 0; i < links.length; i++) {
-            //console.log(`${prefix}Entering ${url}...`);
-            await crawlPageInner(links[i].toString(), depthRemaining - 1);
-            //console.log(`${prefix}Done with ${url}!`);
+        const pages = await root.navigate(candidates);
+        for (let i = 0; i < pages.length; i++) {
+            //if (root.isFull) return;
+            await crawlPageInner(pages[i], depthRemaining - 1);
         }
     }
 
-    await crawlPageInner(baseURL, depth);
-
-    return pages;
+    await crawlPageInner((await root.navigate([baseURL]))[0], depth);
+    return root.pages;
 }
 
 export function normalizeURL(url : string) : string {
